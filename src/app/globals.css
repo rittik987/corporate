@@ -1,26 +1,138 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined');
+
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+
+
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-primary: #004D40;
+  --color-teal-primary: #004D40;
+  --color-background-light: #F4F7F6;
+  --color-secondary-accent: #FF7A59;
+  --color-dark-charcoal: #333333;
+  
+  --font-family-display: "Inter", sans-serif;
+  --font-family-heading: "Poppins", sans-serif;
+  --color-primary-light: #E0F2F1;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    font-family: var(--font-family-display);
+    color: var(--color-dark-charcoal);
+    background-color: var(--color-background-light);
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-family-heading);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Custom clip paths */
+.clip-hero-polygon {
+  clip-path: polygon(25% 0%, 100% 0%, 100% 100%, 0% 100%);
+}
+
+@media (min-width: 1024px) {
+  .clip-hero-polygon {
+    clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.clip-organic-shape {
+  clip-path: polygon(10% 0%, 90% 5%, 100% 90%, 20% 100%, 0% 50%);
+}
+
+@media (min-width: 1024px) {
+  .clip-organic-shape {
+    clip-path: polygon(15% 0%, 95% 5%, 100% 85%, 10% 100%, 0% 40%);
+  }
+}
+
+/* Background patterns */
+.bg-wave-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='100' height='20' viewBox='0 0 100 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M21.184 20c.357-.13.72-.264 1.088-.402l1.768-.661C33.64 15.347 39.647 14 50 14c10.271 0 15.362 1.222 24.629 4.938l.537.225c.357.12.722.24 1.092.36.36-.12.72-.24 1.08-.36z' fill-opacity='0.05' fill='%23004D40'/%3E%3C/svg%3E");
+  background-color: var(--color-background-light);
+}
+
+.bg-dot-pattern {
+  background-image: radial-gradient(var(--color-primary) 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
+  background-color: var(--color-background-light);
+  opacity: 0.15;
+}
+
+.bg-geometric-pattern {
+  background-color: #f4f7f6;
+  background-image:
+    radial-gradient(circle at 100% 0, rgba(0, 77, 64, 0.08) 15%, transparent 15%),
+    radial-gradient(circle at 0 100%, rgba(0, 77, 64, 0.08) 15%, transparent 15%);
+  background-size: 4rem 4rem;
+}
+
+.bg-line-wave-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23004d40' fill-opacity='0.05'%3E%3Cpath d='M80 0v80H0V0h80zM40 0c22.09 0 40 17.91 40 40S62.09 80 40 80 0 62.09 0 40 17.91 0 40 0z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-color: var(--color-background-light);
+}
+
+.bg-dark-charcoal-pattern {
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-color: var(--color-dark-charcoal);
+}
+
+/* Testimonial carousel */
+.testimonial-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+.testimonial-carousel > * {
+  scroll-snap-align: center;
+  flex-shrink: 0;
+}
+
+.testimonial-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+/* Milestone animations */
+.milestone-block {
+  transition: all 0.3s ease-in-out;
+}
+
+.milestone-block.active {
+  background-color: var(--color-primary);
+  color: white;
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(0, 77, 64, 0.2);
+}
+
+.milestone-block:not(.active):hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+
+/* Hide scrollbar utility */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }
