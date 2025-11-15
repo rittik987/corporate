@@ -34,7 +34,7 @@ export const ServiceContent = ({ service }: Props) => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-shrink-0 flex flex-col items-center justify-center border-b-[3px] px-4 pb-[13px] pt-4
+              className={`shrink-0 flex flex-col items-center justify-center border-b-[3px] px-4 pb-[13px] pt-4
                 ${
                   activeTab === tab.id
                     ? 'border-primary text-dark-charcoal'
@@ -66,7 +66,7 @@ export const ServiceContent = ({ service }: Props) => {
               {service.documentsRequired && Array.isArray(service.documentsRequired) ? (
                 service.documentsRequired.map((doc: string, index: number) => (
                   <div key={index} className="flex items-start gap-3 rounded-lg bg-background-light p-4">
-                    <div className="flex-shrink-0 mt-1">
+                    <div className="shrink-0 mt-1">
                       <svg className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
