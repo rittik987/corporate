@@ -2,7 +2,8 @@
 'use client';
 
 import { ServicePrice } from '@/types/services';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/contexts/AuthContext';
 
 interface Props {
   price: ServicePrice;
@@ -11,10 +12,20 @@ interface Props {
 export const MobileBuyBar = ({ price }: Props) => {
   const router = useRouter();
   const params = useParams();
+  const pathname = usePathname();
   const slug = params.slug as string;
+  const { isAuthenticated } = useAuth();
 
   const handleApplyNow = () => {
-    router.push(`/services/apply/step1-details?service=${slug}`);
+    if (isAuthenticated) {
+      // User is logged in, proceed to application
+      router.push(`/services/apply/step1-details?service=${slug}`);
+    } else {
+      // User not logged in, save return URL and redirect to login
+      const returnUrl = `/services/apply/step1-details?service=${slug}`;
+      localStorage.setItem('returnUrl', returnUrl);
+      router.push('/dashboard/login');
+    }
   };
 
   const handleContactNow = () => {

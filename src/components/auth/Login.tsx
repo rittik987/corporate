@@ -31,10 +31,15 @@ export function Login() {
   const [returnUrl, setReturnUrl] = useState<string>('/dashboard');
   
   useEffect(() => {
+    // Check URL query parameter first
     const urlFromQuery = searchParams.get('returnUrl');
+    // Check localStorage for saved returnUrl (from Apply Now clicks)
+    const savedReturnUrl = localStorage.getItem('returnUrl');
     
     if (urlFromQuery) {
       setReturnUrl(urlFromQuery);
+    } else if (savedReturnUrl) {
+      setReturnUrl(savedReturnUrl);
     }
   }, [searchParams]);
 
@@ -136,6 +141,9 @@ export function Login() {
         login(data.data.accessToken, data.data.user);
         setIsSuccess(true);
         
+        // Clear returnUrl from localStorage after successful signup
+        localStorage.removeItem('returnUrl');
+        
         setTimeout(() => {
           router.push(returnUrl);
         }, 1500);
@@ -173,6 +181,9 @@ export function Login() {
       if (data.success) {
         login(data.data.accessToken, data.data.user);
         setIsSuccess(true);
+        
+        // Clear returnUrl from localStorage after successful login
+        localStorage.removeItem('returnUrl');
         
         setTimeout(() => {
           router.push(returnUrl);

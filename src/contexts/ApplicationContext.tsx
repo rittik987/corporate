@@ -15,6 +15,9 @@ import {
   Application 
 } from "@/lib/api/applications";
 
+// Global store for uploaded documents (survives component unmounting)
+const globalDocumentStore: Record<string, Record<string, File>> = {};
+
 // Define what our context will provide
 interface ApplicationContextProps {
   service: Service;
@@ -44,38 +47,124 @@ export const ApplicationProvider = ({
   // Initialize react-hook-form
   const formMethods = useForm<FieldValues>({
     mode: 'onChange', // Validate on change
-    // We can set default values here if needed
-    // e.g., for directors, setting the minimum required
     defaultValues: {
       directors: Array(service.applicationForm.find(f => f.id === 'directors')?.min || 1).fill({ name: '', email: '', phone: '' })
     }
   });
 
-  // Track uploaded documents
-  const [uploadedDocuments, setUploadedDocuments] = useState<Record<string, File>>({});
-  
-  // Track application ID for draft saving
-  const [applicationId, setApplicationId] = useState<string | null>(null);
+  // Load existing draft data if applicationId is in URL
+  useEffect(() => {
+    const loadDraft = async () => {
+      // Check if there's an applicationId in the URL
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const draftId = params.get('applicationId');
+        
+        if (draftId) {
+          try {
+            setIsLoadingDraft(true);
+            const { getApplicationById } = await import('@/lib/api/applications');
+            const response = await getApplicationById(draftId);
+            const draftApplication = response.data.data;
+            
+            // Set application ID
+            setApplicationId(draftId);
+            
+            // Load form data into the form
+            if (draftApplication.formData) {
+              Object.keys(draftApplication.formData).forEach(key => {
+                formMethods.setValue(key, draftApplication.formData[key]);
+              });
+            }
+            
+            console.log('Draft loaded:', draftId);
+          } catch (error) {
+            console.error('Error loading draft:', error);
+          } finally {
+            setIsLoadingDraft(false);
+          }
+        }
+      }
+    };
+    
+    loadDraft();
+  }, [formMethods]);
+
+  // Track application ID for draft saving (check URL first)
+  const [applicationId, setApplicationId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('applicationId');
+    }
+    return null;
+  });
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoadingDraft, setIsLoadingDraft] = useState(false);
+  
+  // Get application-specific document store key
+  const getStoreKey = () => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('applicationId') || params.get('service') || 'temp';
+    }
+    return 'temp';
+  };
+  
+  // Initialize uploaded documents from global store
+  const [uploadedDocuments, setUploadedDocuments] = useState<Record<string, File>>(() => {
+    const storeKey = getStoreKey();
+    return globalDocumentStore[storeKey] || {};
+  });
+  
+  // Update global store whenever uploadedDocuments changes
+  useEffect(() => {
+    const storeKey = getStoreKey();
+    globalDocumentStore[storeKey] = uploadedDocuments;
+    console.log('Global document store updated for', storeKey, ':', uploadedDocuments);
+  }, [uploadedDocuments]);
 
   // Auto-save draft function
   const saveDraft = async () => {
+    // Prevent multiple simultaneous saves
+    if (isSaving) {
+      console.log('Save already in progress, skipping...');
+      return;
+    }
+    
     try {
       setIsSaving(true);
       const formData = formMethods.getValues();
       
-      if (!applicationId) {
-        // Create new draft application
+      // Check if we already have an applicationId (from URL or state)
+      const currentAppId = applicationId || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('applicationId') : null);
+      
+      if (!currentAppId) {
+        // Create new draft application only if we don't have an ID
+        console.log('Creating new draft...');
         const response = await createApplication({
           serviceId: service.id,
           formData,
         });
-        setApplicationId(response.data.data.id);
-        console.log('Draft created:', response.data.data.id);
+        const newAppId = response.data.data.id;
+        setApplicationId(newAppId);
+        console.log('Draft created:', newAppId);
+        
+        // Update URL with applicationId
+        if (typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          url.searchParams.set('applicationId', newAppId);
+          window.history.replaceState({}, '', url.toString());
+        }
       } else {
         // Update existing draft
-        await updateApplication(applicationId, { formData });
-        console.log('Draft updated:', applicationId);
+        console.log('Updating existing draft:', currentAppId);
+        await updateApplication(currentAppId, { formData });
+        console.log('Draft updated:', currentAppId);
+        
+        // Make sure applicationId state is set
+        if (!applicationId) {
+          setApplicationId(currentAppId);
+        }
       }
     } catch (error) {
       console.error('Error saving draft:', error);
@@ -86,19 +175,27 @@ export const ApplicationProvider = ({
 
   // Auto-save on form change (debounced)
   useEffect(() => {
+    let timer: NodeJS.Timeout;
+    
     const subscription = formMethods.watch(() => {
+      // Clear previous timer
+      clearTimeout(timer);
+      
       // Debounce the save
-      const timer = setTimeout(() => {
-        if (Object.keys(formMethods.getValues()).length > 0) {
+      timer = setTimeout(() => {
+        const values = formMethods.getValues();
+        // Only save if there's actual data and not during initial load
+        if (Object.keys(values).length > 0 && !isLoadingDraft) {
           saveDraft();
         }
       }, 2000); // Save 2 seconds after user stops typing
-      
-      return () => clearTimeout(timer);
     });
     
-    return () => subscription.unsubscribe();
-  }, [formMethods, applicationId]);
+    return () => {
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
+  }, []); // Remove applicationId from dependencies to prevent recreation
 
   // Validation function for each step
   const isStepValid = (step: number): boolean => {
@@ -156,6 +253,22 @@ export const ApplicationProvider = ({
         return true;
     }
   };
+
+  // Cleanup documents when navigating away (on unmount)
+  useEffect(() => {
+    return () => {
+      // Don't clean up if we're just navigating between steps
+      // Only clean up if we're leaving the application flow entirely
+      if (typeof window !== 'undefined') {
+        const currentPath = window.location.pathname;
+        if (!currentPath.includes('/services/apply/')) {
+          const storeKey = getStoreKey();
+          delete globalDocumentStore[storeKey];
+          console.log('Cleaned up document store for', storeKey);
+        }
+      }
+    };
+  }, []);
 
   return (
     <ApplicationContext.Provider value={{ 

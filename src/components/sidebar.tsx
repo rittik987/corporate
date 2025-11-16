@@ -10,7 +10,8 @@ import {
     MenuIcon,
   } from "./icons";
   import Link from "next/link";
-  import { usePathname } from "next/navigation";
+  import { usePathname, useRouter } from "next/navigation";
+  import { useAuth } from "@/lib/contexts/AuthContext";
 
   const sidebarItems = [
     {
@@ -20,7 +21,7 @@ import {
     },
     {
       name: "My Applications",
-      href: "/dashboard",
+      href: "/dashboard/applications",
       icon: DescriptionIcon,
     },
     {
@@ -37,6 +38,12 @@ import {
 
   export const Sidebar = () => {
     const pathname = usePathname();
+    const router = useRouter();
+    const { logout, user } = useAuth();
+
+    const handleLogout = () => {
+      logout();
+    };
 
     return (
       <aside className="fixed inset-y-0 left-0 z-20 w-72 bg-primary text-white flex-col justify-between p-6 hidden lg:flex">
@@ -48,38 +55,48 @@ import {
             <h1 className="text-xl font-display font-bold">Corporatesathi</h1>
           </div>
           <nav className="flex flex-col gap-2">
-            {sidebarItems.map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={`relative flex items-center gap-3 px-4 py-2.5 rounded text-white/80 hover:bg-white/10 transition-colors ${
-                  pathname === item.href ? "bg-white/10 font-semibold text-white" : ""
-                }`}
-              >
-                {pathname === item.href && (
-                  <div className="absolute left-0 top-0 bottom-0 w-[5px] bg-secondary-accent rounded-r-full"></div>
-                )}
-                <item.icon />
-                <p className="text-sm font-medium">{item.name}</p>
-              </Link>
-            ))}
+            {sidebarItems.map((item) => {
+              const isActive = item.href === '/dashboard' 
+                ? pathname === '/dashboard'
+                : pathname.startsWith(item.href);
+              
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className={`relative flex items-center gap-3 px-4 py-2.5 rounded text-white/80 hover:bg-white/10 transition-colors ${
+                    isActive ? "bg-white/10 font-semibold text-white" : ""
+                  }`}
+                >
+                  {isActive && (
+                    <div className="absolute left-0 top-0 bottom-0 w-[5px] bg-secondary-accent rounded-r-full"></div>
+                  )}
+                  <item.icon />
+                  <p className="text-sm font-medium">{item.name}</p>
+                </Link>
+              );
+            })}
           </nav>
         </div>
         <div className="flex flex-col gap-1 border-t border-white/20 pt-4">
+          <div className="px-4 py-2 mb-2">
+            <p className="text-xs text-white/60">Logged in as</p>
+            <p className="text-sm font-medium text-white truncate">{user?.email}</p>
+          </div>
           <Link
-            href="/dashboard/settings"
+            href="/dashboard/profile"
             className="flex items-center gap-3 px-4 py-2.5 rounded text-white/80 hover:bg-white/10 transition-colors"
           >
             <SettingsIcon />
             <p className="text-sm font-medium">Profile & Settings</p>
           </Link>
-          <a
-            href="#"
-            className="flex items-center gap-3 px-4 py-2.5 rounded text-white/80 hover:bg-white/10 transition-colors"
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-3 px-4 py-2.5 rounded text-white/80 hover:bg-white/10 transition-colors w-full text-left"
           >
             <LogoutIcon />
             <p className="text-sm font-medium">Logout</p>
-          </a>
+          </button>
         </div>
       </aside>
     );

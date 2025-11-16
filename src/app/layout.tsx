@@ -4,6 +4,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/contexts/AuthContext';
 import { QueryProvider } from '@/lib/providers/QueryProvider';
 import { LayoutContent } from '@/components/layout/LayoutContent';
+import { Toaster } from 'react-hot-toast';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -42,6 +43,7 @@ export default function RootLayout({
             <LayoutContent>{children}</LayoutContent>
           </AuthProvider>
         </QueryProvider>
+        <Toaster position="top-right" />
       </body>
     </html>
   );

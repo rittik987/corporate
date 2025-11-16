@@ -57,18 +57,23 @@ const Header: React.FC = () => {
 
         {/* Desktop Buttons */}
         <div className="hidden lg:flex items-center gap-2">
-          <Button 
-            variant="outline" 
-            size="md" 
-            onClick={() => {
-              const loginUrl = window.location.hostname.includes('localhost')
-                ? '/dashboard/login'
-                : 'https://customer.corporatesaathi.com/login';
-              window.open(loginUrl, '_blank');
-            }}
-          >
-            Login
-          </Button>
+          {isAuthenticated ? (
+            <Button 
+              variant="outline" 
+              size="md" 
+              onClick={() => router.push('/dashboard')}
+            >
+              Dashboard
+            </Button>
+          ) : (
+            <Button 
+              variant="outline" 
+              size="md" 
+              onClick={() => router.push('/dashboard/login')}
+            >
+              Login
+            </Button>
+          )}
           <Button variant="primary" size="md" onClick={() => router.push('/services')}>
             Get Started
           </Button>
@@ -106,20 +111,31 @@ const Header: React.FC = () => {
             ))}
 
             <div className="flex flex-col gap-2 pt-2 border-t border-gray-200">
-              <Button 
-                variant="outline" 
-                size="md" 
-                fullWidth 
-                onClick={() => {
-                  const loginUrl = window.location.hostname.includes('localhost')
-                    ? '/dashboard/login'
-                    : 'https://customer.corporatesaathi.com/login';
-                  window.open(loginUrl, '_blank');
-                  setIsMobileMenuOpen(false);
-                }}
-              >
-                Login
-              </Button>
+              {isAuthenticated ? (
+                <Button 
+                  variant="outline" 
+                  size="md" 
+                  fullWidth 
+                  onClick={() => {
+                    router.push('/dashboard');
+                    setIsMobileMenuOpen(false);
+                  }}
+                >
+                  Dashboard
+                </Button>
+              ) : (
+                <Button 
+                  variant="outline" 
+                  size="md" 
+                  fullWidth 
+                  onClick={() => {
+                    router.push('/dashboard/login');
+                    setIsMobileMenuOpen(false);
+                  }}
+                >
+                  Login
+                </Button>
+              )}
               <Button variant="primary" size="md" fullWidth onClick={() => { router.push('/services'); setIsMobileMenuOpen(false); }}>
                 Get Started
               </Button>

@@ -5,6 +5,7 @@ import { useState, useRef, DragEvent, ChangeEvent } from "react";
 import { useApplication } from "@/contexts/ApplicationContext";
 import { FormControls } from "../FormControls";
 import { DynamicDocumentList } from "../DynamicDocumentList";
+import toast from 'react-hot-toast';
 
 export const Step2_DocumentUpload = () => {
   const { service, isStepValid } = useApplication();

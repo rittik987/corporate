@@ -13,21 +13,30 @@ const DocumentItem = ({ label, docId }: { label: string; docId: string }) => {
   
   const uploadedFile = uploadedDocuments[docId];
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const isValidType = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'].includes(file.type);
       const isValidSize = file.size <= 5 * 1024 * 1024; // 5MB
       
       if (!isValidType) {
-        alert('Please upload PDF, JPG, or PNG files only.');
+        const toast = (await import('react-hot-toast')).default;
+        toast.error('Please upload PDF, JPG, or PNG files only.');
         return;
       }
       if (!isValidSize) {
-        alert('File size must be less than 5MB.');
+        const toast = (await import('react-hot-toast')).default;
+        toast.error('File size must be less than 5MB.');
         return;
       }
-      setUploadedDocuments(prev => ({ ...prev, [docId]: file }));
+      setUploadedDocuments(prev => {
+        const updated = { ...prev, [docId]: file };
+        console.log('Document uploaded:', docId, file.name);
+        console.log('All uploaded documents:', updated);
+        return updated;
+      });
+      const toast = (await import('react-hot-toast')).default;
+      toast.success(`${file.name} uploaded successfully!`);
     }
   };
 

@@ -1,4 +1,7 @@
+'use client';
+
 import React from "react";
+import { usePathname } from "next/navigation";
 import { Sidebar, MobileHeader } from "@/components/sidebar";
 
 export default function DashboardLayout({
@@ -6,6 +9,15 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  
+  // Hide sidebar and header on login page
+  const isLoginPage = pathname === '/dashboard/login';
+  
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="relative min-h-screen flex">
       <Sidebar />

@@ -9,21 +9,21 @@ import { ApplicationLayout } from "./ApplicationLayout";
 import { Step1_DetailsForm } from "./steps/Step1_DetailsForm";
 import { Step2_DocumentUpload } from "./steps/Step2_DocumentUpload";
 import { Step3_Review } from "./steps/Step3_Review";
-import { Step4_Payment } from "./steps/Step4_Payment";
-import { Step5_Confirmation } from "./steps/Step5_Confirmation";
+// import { Step4_Payment } from "./steps/Step4_Payment"; // Payment step - commented for future use
+import { Step4_Confirmation } from "./steps/Step4_Confirmation";
 
 interface Props {
   service: Service;
   currentStepSlug: string;
 }
 
-// Define our steps
+// Define our steps (Payment step removed for now, but code kept for future)
 const steps = [
   { id: 1, slug: 'step1-details', title: 'Your Details', component: Step1_DetailsForm },
   { id: 2, slug: 'step2-upload', title: 'Document Upload', component: Step2_DocumentUpload },
-  { id: 3, slug: 'step3-review', title: 'Review Application', component: Step3_Review },
-  { id: 4, slug: 'step4-payment', title: 'Secure Payment', component: Step4_Payment },
-  { id: 5, slug: 'step5-confirmation', title: 'Confirmation', component: Step5_Confirmation },
+  { id: 3, slug: 'step3-review', title: 'Review & Submit', component: Step3_Review },
+  // { id: 4, slug: 'step4-payment', title: 'Secure Payment', component: Step4_Payment }, // Future: Payment step
+  { id: 4, slug: 'step4-confirmation', title: 'Confirmation', component: Step4_Confirmation },
 ];
 
 export const ApplicationShell = ({ service, currentStepSlug }: Props) => {

@@ -5,6 +5,10 @@ import { useApplication } from "@/contexts/ApplicationContext";
 import { FormControls } from "../FormControls";
 import { useFormContext } from "react-hook-form";
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { submitApplication } from "@/lib/api/applications";
+import toast from 'react-hot-toast';
 
 const ReviewItem = ({ label, value, editHref }: { label: string, value: string, editHref: string }) => (
   <div className="flex flex-col gap-1">
@@ -19,12 +23,106 @@ const ReviewItem = ({ label, value, editHref }: { label: string, value: string, 
 );
 
 export const Step3_Review = () => {
-  const { service, uploadedDocuments } = useApplication();
-  const { getValues, register } = useFormContext();
+  const { service, uploadedDocuments, applicationId, saveDraft } = useApplication();
+  const { getValues, register, watch } = useFormContext();
+  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
   const serviceSlug = `?service=${service.slug}`;
   const formData = getValues();
   const directors = formData.directors || [];
+  const termsAgreed = watch("termsAgreement");
+
+  // Debug logs
+  console.log('Step3 Review - Form Data:', formData);
+  console.log('Step3 Review - Uploaded Documents:', uploadedDocuments);
+  console.log('Step3 Review - Document Count:', Object.keys(uploadedDocuments).length);
+  console.log('Step3 Review - Application ID:', applicationId);
+
+  const handleSubmit = async () => {
+    if (!termsAgreed) {
+      setError("Please agree to the terms and conditions");
+      return;
+    }
+
+    if (!applicationId) {
+      setError("Application not found. Please go back and try again.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setError(null);
+
+      // First, ensure draft is saved with latest data
+      await saveDraft();
+      toast.success('Draft saved successfully!');
+
+      // Upload all documents to the backend
+      const documentCount = Object.keys(uploadedDocuments).length;
+      if (documentCount > 0) {
+        toast.loading(`Uploading ${documentCount} document${documentCount > 1 ? 's' : ''}...`, { id: 'upload-docs' });
+      }
+      
+      const { uploadDocument } = await import('@/lib/api/applications');
+      const uploadPromises = Object.entries(uploadedDocuments).map(async ([docId, file]) => {
+        // Find the document label from service config
+        let documentLabel = docId;
+        let documentType = docId;
+        
+        // Check if it's a dynamic document
+        const dynamicMatch = docId.match(/^(.+)-(\d+)$/);
+        if (dynamicMatch) {
+          const [, baseId, index] = dynamicMatch;
+          const doc = service.requiredDocuments.find(d => d.id === baseId);
+          if (doc && doc.dynamic) {
+            const idx = parseInt(index);
+            const { source, nameKey } = doc.dynamic;
+            const sourceArray = formData[source] || [];
+            const item = sourceArray[idx];
+            documentLabel = doc.label
+              .replace('{name}', item?.[nameKey] || `Item ${idx + 1}`)
+              .replace('{index}', (idx + 1).toString());
+            documentType = baseId;
+          }
+        } else {
+          const doc = service.requiredDocuments.find(d => d.id === docId);
+          if (doc) {
+            documentLabel = doc.label;
+            documentType = doc.id;
+          }
+        }
+        
+        return uploadDocument(applicationId, file, {
+          documentType,
+          documentLabel,
+        });
+      });
+
+      await Promise.all(uploadPromises);
+      
+      if (documentCount > 0) {
+        toast.success(`All ${documentCount} document${documentCount > 1 ? 's' : ''} uploaded successfully!`, { id: 'upload-docs' });
+      }
+
+      // Then submit the application
+      toast.loading('Submitting application...', { id: 'submit-app' });
+      const response = await submitApplication(applicationId, {
+        // Payment will be handled later, for now no paymentId
+      });
+
+      const submittedApp = response.data.data;
+      toast.success('Application submitted successfully!', { id: 'submit-app' });
+      
+      // Redirect to confirmation page with application ID as the application number
+      router.push(`/services/apply/step4-confirmation${serviceSlug}&applicationNumber=${submittedApp.id}`);
+    } catch (err: any) {
+      console.error("Error submitting application:", err);
+      setError(err.response?.data?.message || "Failed to submit application. Please try again.");
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <>
@@ -40,31 +138,57 @@ export const Step3_Review = () => {
         <div className="border-t border-gray-200 pt-6">
           <h3 className="text-xl font-bold text-dark-charcoal mb-4">Your Details</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-            {/* Statically mapping the fields we know */}
-            <ReviewItem 
-              label="Company Name 1" 
-              value={formData.companyName1} 
-              editHref={`/services/apply/step1-details${serviceSlug}`}
-            />
-            <ReviewItem 
-              label="Business Activity" 
-              value={formData.businessActivity} 
-              editHref={`/services/apply/step1-details${serviceSlug}`}
-            />
-            {/* ... add other static fields ... */}
+            {/* Dynamically render all form fields except dynamic groups */}
+            {service.applicationForm
+              .filter(field => field.type !== 'dynamic-group')
+              .map((field) => {
+                const value = formData[field.id];
+                // Skip if no value
+                if (!value || (typeof value === 'string' && value.trim() === '')) return null;
+                
+                return (
+                  <ReviewItem 
+                    key={field.id}
+                    label={field.label} 
+                    value={typeof value === 'string' ? value : JSON.stringify(value)} 
+                    editHref={`/services/apply/step1-details${serviceSlug}`}
+                  />
+                );
+              })}
           </div>
 
-          <h3 className="text-xl font-bold text-dark-charcoal mt-8 mb-4">Director Details</h3>
-          <div className="space-y-4">
-            {directors.map((dir: any, index: number) => (
-              <div key={index} className="rounded-lg border border-gray-200 p-4">
-                <p className="font-semibold text-dark-charcoal mb-2">Director {index + 1}</p>
-                <p className="text-sm"><span className="text-dark-charcoal/70">Name:</span> {dir.name}</p>
-                <p className="text-sm"><span className="text-dark-charcoal/70">Email:</span> {dir.email}</p>
-                <p className="text-sm"><span className="text-dark-charcoal/70">Phone:</span> {dir.phone}</p>
-              </div>
-            ))}
-          </div>
+          {/* Dynamic groups (like directors) */}
+          {service.applicationForm
+            .filter(field => field.type === 'dynamic-group')
+            .map((field) => {
+              const groupData = formData[field.id] || [];
+              if (groupData.length === 0) return null;
+              
+              return (
+                <div key={field.id}>
+                  <h3 className="text-xl font-bold text-dark-charcoal mt-8 mb-4">{field.label}</h3>
+                  <div className="space-y-4">
+                    {groupData.map((item: any, index: number) => (
+                      <div key={index} className="rounded-lg border border-gray-200 p-4">
+                        <p className="font-semibold text-dark-charcoal mb-2">
+                          {field.label.replace(/s$/, '')} {index + 1}
+                        </p>
+                        {field.fields?.map((subField) => {
+                          const subValue = item[subField.id];
+                          if (!subValue || (typeof subValue === 'string' && subValue.trim() === '')) return null;
+                          
+                          return (
+                            <p key={subField.id} className="text-sm">
+                              <span className="text-dark-charcoal/70">{subField.label}:</span> {subValue}
+                            </p>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
 
           {/* Uploaded Documents Section */}
           <h3 className="text-xl font-bold text-dark-charcoal mt-8 mb-4">
@@ -165,12 +289,23 @@ export const Step3_Review = () => {
             </span>
           </label>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="mt-4 rounded-lg bg-red-50 border border-red-200 p-4">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-red-600">error</span>
+              <p className="text-sm text-red-800">{error}</p>
+            </div>
+          </div>
+        )}
       </div>
       
       <FormControls
         backHref={`/services/apply/step2-upload${serviceSlug}`}
-        nextHref={`/services/apply/step4-payment${serviceSlug}`}
-        nextLabel="Next: Make Payment"
+        nextLabel={isSubmitting ? "Submitting..." : "Submit Application"}
+        onNextClick={handleSubmit}
+        isNextDisabled={!termsAgreed || isSubmitting}
       />
     </>
   );

@@ -25,7 +25,7 @@ export default function ApplicationDetailsPage({ params }: PageProps) {
     );
   }
 
-  const application = data?.data;
+  const application = data?.data?.data;
 
   if (!application) {
     return (

@@ -52,17 +52,29 @@ export interface Application {
 
 // Create a new draft application
 export async function createApplication(data: CreateApplicationDto) {
-  return apiClient.post<Application>(API_ROUTES.APPLICATIONS.CREATE, data);
+  return apiClient.post<{
+    success: boolean;
+    message: string;
+    data: Application;
+  }>(API_ROUTES.APPLICATIONS.CREATE, data);
 }
 
 // Update application (draft only)
 export async function updateApplication(applicationId: string, data: UpdateApplicationDto) {
-  return apiClient.put<Application>(API_ROUTES.APPLICATIONS.UPDATE(applicationId), data);
+  return apiClient.put<{
+    success: boolean;
+    message: string;
+    data: Application;
+  }>(API_ROUTES.APPLICATIONS.UPDATE(applicationId), data);
 }
 
 // Submit application
 export async function submitApplication(applicationId: string, data: SubmitApplicationDto) {
-  return apiClient.post<Application>(API_ROUTES.APPLICATIONS.SUBMIT(applicationId), data);
+  return apiClient.post<{
+    success: boolean;
+    message: string;
+    data: Application;
+  }>(API_ROUTES.APPLICATIONS.SUBMIT(applicationId), data);
 }
 
 // Get user's applications
@@ -78,19 +90,27 @@ export async function getMyApplications(params?: {
   
   const url = `${API_ROUTES.APPLICATIONS.MY_APPLICATIONS}?${searchParams.toString()}`;
   return apiClient.get<{
-    applications: Application[];
-    pagination: {
-      total: number;
-      page: number;
-      limit: number;
-      totalPages: number;
+    success: boolean;
+    message: string;
+    data: {
+      applications: Application[];
+      pagination: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+      };
     };
   }>(url);
 }
 
 // Get single application
 export async function getApplicationById(applicationId: string) {
-  return apiClient.get<Application>(API_ROUTES.APPLICATIONS.BY_ID(applicationId));
+  return apiClient.get<{
+    success: boolean;
+    message: string;
+    data: Application;
+  }>(API_ROUTES.APPLICATIONS.BY_ID(applicationId));
 }
 
 // Delete application (draft only)
@@ -107,7 +127,18 @@ export async function uploadDocument(applicationId: string, file: File, document
   const formData = new FormData();
   formData.append('file', file);
   
-  const uploadResponse = await apiClient.post<{ url: string; publicId: string }>(
+  const uploadResponse = await apiClient.post<{
+    success: boolean;
+    message: string;
+    data: {
+      file: {
+        url: string;
+        publicId: string;
+        format: string;
+        size: number;
+      };
+    };
+  }>(
     API_ROUTES.UPLOAD.SINGLE,
     formData,
     {
@@ -121,7 +152,7 @@ export async function uploadDocument(applicationId: string, file: File, document
   return apiClient.post(API_ROUTES.APPLICATIONS.UPLOAD_DOCUMENT(applicationId), {
     ...documentData,
     fileName: file.name,
-    fileUrl: uploadResponse.data.url,
+    fileUrl: uploadResponse.data.data.file.url,
     fileSize: file.size,
     mimeType: file.type,
   });
