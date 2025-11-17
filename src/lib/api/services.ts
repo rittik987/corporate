@@ -2,33 +2,43 @@
 
 import api from './axios';
 import API_ROUTES from '../config/apiRoutes';
+import type { 
+  Service as ServiceType,
+  CategoryInfo as CategoryInfoType,
+  ServiceCategory,
+  ProcessStep,
+  FormField,
+  DocumentField,
+  FAQ
+} from '@/types/services';
 
-export interface Service {
+// Re-export types from the main types file
+export type Service = ServiceType;
+export type CategoryInfo = CategoryInfoType;
+
+// API response types with flexible structure for backend data
+export interface ServiceAPIResponse {
   id: string;
   name: string;
   slug: string;
   shortDescription: string;
-  description: string;
-  features: string[];
-  requiredDocuments: string[];
-  processingTime: string;
-  price?: {
-    government: number;
-    professional: number;
-    total: number;
-  };
-  totalPrice?: number;
+  fullDescription?: string;
+  icon?: string;
   popular?: boolean;
-  category?: string;
-  categoryId?: string;
-  icon?: string;
-}
-
-export interface CategoryInfo {
-  id: string;
-  name: string;
-  description?: string;
-  icon?: string;
+  govtFee?: number;
+  serviceFee: number;
+  totalPrice: number;
+  deliveryTime: string;
+  categoryId: string;
+  features: string | string[];
+  documentsRequired: string | string[];
+  processSteps: string | ProcessStep[];
+  applicationForm: string | FormField[];
+  requiredDocuments: string | DocumentField[];
+  faqs?: string | FAQ[];
+  whatsIncluded?: string | string[];
+  clientsServed?: number;
+  successRate?: number;
 }
 
 export interface GetServicesParams {
@@ -44,7 +54,7 @@ export interface ServicesResponse {
   success: boolean;
   message: string;
   data: {
-    services: Service[];
+    services: ServiceAPIResponse[];
     pagination?: {
       total: number;
       page: number;
@@ -63,7 +73,47 @@ export interface CategoriesResponse {
 export interface ServiceBySlugResponse {
   success: boolean;
   message: string;
-  data: Service;
+  data: ServiceAPIResponse;
+}
+
+// Helper function to transform API response to Service type
+function transformServiceData(apiService: ServiceAPIResponse): Service {
+  const parseJSON = <T>(data: string | T): T => {
+    if (typeof data === 'string') {
+      try {
+        return JSON.parse(data);
+      } catch {
+        return data as T;
+      }
+    }
+    return data;
+  };
+
+  return {
+    id: apiService.id,
+    name: apiService.name,
+    slug: apiService.slug,
+    shortDescription: apiService.shortDescription,
+    fullDescription: apiService.fullDescription || apiService.shortDescription,
+    icon: apiService.icon,
+    popular: apiService.popular,
+    price: {
+      govtFee: apiService.govtFee,
+      serviceFee: apiService.serviceFee,
+      total: apiService.totalPrice,
+    },
+    category: apiService.categoryId as ServiceCategory,
+    features: parseJSON<string[]>(apiService.features),
+    deliveryTime: apiService.deliveryTime,
+    documentsRequired: parseJSON<string[]>(apiService.documentsRequired),
+    process: parseJSON<ProcessStep[]>(apiService.processSteps),
+    applicationForm: parseJSON<FormField[]>(apiService.applicationForm),
+    requiredDocuments: parseJSON<DocumentField[]>(apiService.requiredDocuments),
+    faqs: apiService.faqs ? parseJSON<FAQ[]>(apiService.faqs) : undefined,
+    whatsIncluded: apiService.whatsIncluded ? parseJSON<string[]>(apiService.whatsIncluded) : undefined,
+    clientsServed: apiService.clientsServed,
+    successRate: apiService.successRate,
+  };
 }
 
 export interface ComboPlan {
@@ -87,7 +137,7 @@ export interface ComboPlansResponse {
 }
 
 // Get all services with optional filters
-export const getServices = async (params?: GetServicesParams): Promise<ServicesResponse> => {
+export const getServices = async (params?: GetServicesParams) => {
   const queryParams = new URLSearchParams();
   
   if (params?.category) queryParams.append('category', params.category);
@@ -101,13 +151,32 @@ export const getServices = async (params?: GetServicesParams): Promise<ServicesR
   const url = queryString ? `${API_ROUTES.SERVICES.LIST}?${queryString}` : API_ROUTES.SERVICES.LIST;
   
   const response = await api.get<ServicesResponse>(url);
-  return response.data;
+  
+  // Transform API services to match frontend Service type
+  const transformedServices = response.data.data.services.map(transformServiceData);
+  
+  return {
+    success: response.data.success,
+    message: response.data.message,
+    data: {
+      services: transformedServices,
+      pagination: response.data.data.pagination,
+    },
+  };
 };
 
 // Get service by slug
-export const getServiceBySlug = async (slug: string): Promise<ServiceBySlugResponse> => {
+export const getServiceBySlug = async (slug: string) => {
   const response = await api.get<ServiceBySlugResponse>(API_ROUTES.SERVICES.BY_SLUG(slug));
-  return response.data;
+  
+  // Transform API service to match frontend Service type
+  const transformedService = transformServiceData(response.data.data);
+  
+  return {
+    success: response.data.success,
+    message: response.data.message,
+    data: transformedService,
+  };
 };
 
 // Get all categories

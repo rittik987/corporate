@@ -5,10 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Mail, ArrowRight, Check, User, Phone } from 'lucide-react';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import { API_ROUTES } from '@/lib/config/apiRoutes';
 
 type AuthStep = 'email' | 'otp' | 'signup' | 'password';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export function Login() {
   const router = useRouter();
@@ -55,7 +54,7 @@ export function Login() {
     setIsLoading(true);
     
     try {
-      const response = await fetch(`${API_URL}/api/client-auth/check-email`, {
+      const response = await fetch(API_ROUTES.AUTH.CHECK_EMAIL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
@@ -91,7 +90,7 @@ export function Login() {
     setIsLoading(true);
     
     try {
-      const response = await fetch(`${API_URL}/api/client-auth/verify-otp`, {
+      const response = await fetch(API_ROUTES.AUTH.VERIFY_OTP, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, otp }),
@@ -128,7 +127,7 @@ export function Login() {
     setIsLoading(true);
     
     try {
-      const response = await fetch(`${API_URL}/api/client-auth/complete-signup`, {
+      const response = await fetch(API_ROUTES.AUTH.COMPLETE_SIGNUP, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -169,7 +168,7 @@ export function Login() {
     setIsLoading(true);
     
     try {
-      const response = await fetch(`${API_URL}/api/client-auth/login`, {
+      const response = await fetch(API_ROUTES.AUTH.LOGIN, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

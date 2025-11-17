@@ -1,0 +1,608 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ----------------------------------------
+// ENUMS
+// ----------------------------------------
+
+enum RoleName {
+  ADMIN
+  HOD
+  SUPPORT
+  EMPLOYEE
+  CLIENT
+}
+
+enum ServiceRequestStatus {
+  PENDING
+  UNDER_REVIEW
+  AWAITING_DOCUMENTS
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  FOR_REVIEW
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum DocumentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ActivityType {
+  NOTE
+  CALL_ATTEMPT
+  CALL_COMPLETED
+  EMAIL_SENT
+  CLIENT_REPLIED
+  STATUS_UPDATE
+  DOCUMENT_VERIFIED
+  DOCUMENT_REJECTED
+  FILE_UPLOAD
+}
+
+enum VerificationTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum ServiceApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum DocumentCategory {
+  USER_UPLOADED      // Documents uploaded by user (required docs)
+  ADMIN_REQUESTED    // Documents requested by admin (additional)
+  ADMIN_DELIVERED    // Documents/certificates provided by admin (final deliverables)
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketCategory {
+  GENERAL_INQUIRY
+  TECHNICAL_ISSUE
+  BILLING_PAYMENT
+  APPLICATION_STATUS
+  DOCUMENT_HELP
+  OTHER
+}
+
+// ----------------------------------------
+// 1. CORE & AUTHENTICATION MODELS
+// ----------------------------------------
+
+model User {
+  id                 String        @id
+  email              String        @unique
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+
+  name           String
+  phone          String?
+  emailVerified  DateTime?
+  refreshToken   String?   
+
+  resetToken           String?
+  resetTokenExpiresAt  DateTime?
+
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  
+  role           Role          @relation(fields: [roleId], references: [id])
+  roleId         String
+
+  department     Department?   @relation("DepartmentMember", fields: [departmentId], references: [id])
+  departmentId   String?
+  hodOfDepartments DepartmentHOD[] @relation("HODLink")
+  
+  clientRequests   ServiceRequest[] @relation("ClientRequests")
+  assignedRequests ServiceRequest[] @relation("AssignedHOD")
+  assignedTasks    Task[]           @relation("AssignedTasks")
+  verifiedDocs     ClientDocument[] @relation("VerifiedBy")
+  activities       ActivityLog[]    @relation("ActivityAuthor")
+  
+  uploadedLogAttachments ActivityLogAttachment[] @relation("LogAttachmentUploader")
+  uploadedDeliverables   ServiceDeliverable[]    @relation("DeliverableUploader")
+  
+  // New relations
+  serviceApplications    ServiceApplication[]    @relation("UserApplications")
+  uploadedApplicationDocs ApplicationDocument[]  @relation("ApplicationDocUploader")
+  
+  // Document request relations
+  requestedDocuments    DocumentRequest[]       @relation("AdminDocumentRequests")
+  
+  // Support ticket relations
+  supportTickets        SupportTicket[]         @relation("UserTickets")
+  assignedTickets       SupportTicket[]         @relation("AssignedTickets")
+  ticketMessages        TicketMessage[]         @relation("TicketMessageSender")
+
+  @@index([email])
+  @@index([departmentId])
+  @@index([roleId])
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  permissions Json?    // Store permissions as JSON array
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]  
+}
+
+model VerificationToken {
+  id         String                @id @default(cuid())
+  identifier String
+  token      String                @unique
+  type       VerificationTokenType
+  expires    DateTime
+  
+  @@unique([identifier, token, type])
+}
+
+// ----------------------------------------
+// 2. ORGANIZATION MODELS (Admin-Managed)
+// ----------------------------------------
+
+model Department {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  createdAt   DateTime        @default(now())      // ✅ added
+  updatedAt   DateTime        @updatedAt 
+
+  members  User[]          @relation("DepartmentMember")
+  hods     DepartmentHOD[] @relation("DepartmentLink")
+  services Service[]       @relation("ManagedServices")
+}
+
+model DepartmentHOD {
+  department   Department @relation("DepartmentLink", fields: [departmentId], references: [id])
+  departmentId String
+  user         User       @relation("HODLink", fields: [userId], references: [id])
+  userId       String
+  
+  @@id([departmentId, userId])
+}
+
+// ----------------------------------------
+// 3. SERVICE CATALOG (Admin-Managed) - NEW STRUCTURE
+// ----------------------------------------
+
+model PublicServiceCategory {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String
+  icon        String    // Emoji or icon identifier
+  color       String    // Hex color code
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  services    PublicService[]
+
+  @@index([slug])
+}
+
+model PublicService {
+  id                String                 @id @default(cuid())
+  name              String                 @unique
+  slug              String                 @unique
+  shortDescription  String
+  fullDescription   String                 @db.Text
+  icon              String?
+  popular           Boolean                @default(false)
+  
+  // Pricing
+  govtFee           Float?
+  serviceFee        Float
+  totalPrice        Float
+  
+  // Metadata
+  deliveryTime      String
+  category          PublicServiceCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId        String
+  
+  // JSON fields for complex data structures
+  features          Json            // Array of strings
+  documentsRequired Json            // Array of strings (simple list)
+  processSteps      Json            // Array of {step, title, description}
+  applicationForm   Json            // Array of FormField objects (with dynamic groups)
+  requiredDocuments Json            // Array of DocumentField objects (static + dynamic)
+  faqs              Json?           // Array of {question, answer} objects
+  whatsIncluded     Json?           // Array of strings (what's included in the service)
+  
+  // Stats fields
+  avgCompletionTime String?         // Already have deliveryTime, this is alias
+  clientsServed     Int?            // Number of clients served
+  successRate       Float?          // Success rate percentage
+  
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  
+  // Relations
+  applications      ServiceApplication[]
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([popular])
+}
+
+model ComboPlan {
+  id                String   @id @default(cuid())
+  name              String   @unique
+  slug              String   @unique
+  description       String   @db.Text
+  icon              String?
+  popular           Boolean  @default(false)
+  bestFor           String
+  savings           String?
+  
+  // Pricing
+  monthlyPrice      Float?
+  annualPrice       Float
+  originalPrice     Float?
+  
+  // JSON fields
+  features          Json     // Array of strings
+  includedServices  Json     // Array of service IDs
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([slug])
+  @@index([popular])
+}
+
+// ----------------------------------------
+// OLD SERVICE CATALOG (Keep for backward compatibility)
+// ----------------------------------------
+
+model ServiceCategory {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  services Service[]
+}
+
+model Service {
+  id                   String                  @id @default(cuid())
+  name                 String                  @unique
+  price                Float
+  category             ServiceCategory         @relation(fields: [categoryId], references: [id])
+  categoryId           String
+  managingDepartment   Department              @relation("ManagedServices", fields: [managingDepartmentId], references: [id])
+  managingDepartmentId String
+  requiredDocuments    ServiceDocRequirement[]
+  serviceRequests      ServiceRequest[]        @relation("OldServiceRequests")
+
+  @@index([categoryId])
+  @@index([managingDepartmentId])
+}
+
+model ServiceDocRequirement {
+  id           String  @id @default(cuid())
+  service      Service @relation(fields: [serviceId], references: [id])
+  serviceId    String
+  documentName String
+  isMandatory  Boolean @default(true)
+  
+  @@index([serviceId])
+}
+
+// ----------------------------------------
+// 4. WORKFLOW & OPERATIONS MODELS
+// ----------------------------------------
+
+model ServiceRequest {
+  id        String               @id @default(cuid())
+  createdAt DateTime             @default(now())
+  status    ServiceRequestStatus @default(PENDING)
+  
+  client    User   @relation("ClientRequests", fields: [clientId], references: [id])
+  clientId  String
+  service   Service @relation("OldServiceRequests", fields: [serviceId], references: [id])
+  serviceId String
+  hod       User   @relation("AssignedHOD", fields: [hodId], references: [id])
+  hodId     String
+  
+  tasks     Task[]
+  documents ClientDocument[]
+  deliverables ServiceDeliverable[]
+  activityLog ActivityLog[]
+
+  @@index([clientId])
+  @@index([serviceId])
+  @@index([hodId])
+}
+
+model Task {
+  id               String       @id @default(cuid())
+  title            String
+  status           TaskStatus   @default(OPEN)
+  priority         TaskPriority @default(MEDIUM)
+  createdAt        DateTime     @default(now())
+  dueDate          DateTime?
+  
+  serviceRequest     ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  serviceRequestId String
+  assignedTo         User           @relation("AssignedTasks", fields: [assignedToId], references: [id])
+  assignedToId       String
+
+  @@index([serviceRequestId])
+  @@index([assignedToId])
+}
+
+model ClientDocument {
+  id              String         @id @default(cuid())
+  name            String
+  fileUrl         String
+  status          DocumentStatus @default(PENDING)
+  rejectionReason String?
+  uploadedAt      DateTime       @default(now())
+  
+  serviceRequest     ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  serviceRequestId String
+  verifiedBy         User?          @relation("VerifiedBy", fields: [verifiedById], references: [id])
+  verifiedById       String?
+
+  @@index([serviceRequestId])
+}
+
+model ServiceDeliverable {
+  id             String   @id @default(cuid())
+  fileName       String
+  fileUrl        String
+  createdAt      DateTime @default(now())
+  
+  serviceRequest     ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  serviceRequestId String
+  
+  uploadedBy     User   @relation("DeliverableUploader", fields: [uploadedById], references: [id])
+  uploadedById   String
+  
+  @@index([serviceRequestId])
+}
+
+model ActivityLog {
+  id             String       @id @default(cuid())
+  text           String
+  type           ActivityType
+  createdAt      DateTime     @default(now())
+  isInternalNote Boolean      @default(false)
+  
+  author         User           @relation("ActivityAuthor", fields: [authorId], references: [id])
+  authorId       String
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  serviceRequestId String
+
+  attachments    ActivityLogAttachment[]
+  
+  @@index([serviceRequestId])
+  @@index([authorId])
+}
+
+model ActivityLogAttachment {
+  id        String   @id @default(cuid())
+  fileName  String
+  fileUrl   String
+  createdAt DateTime @default(now())
+  
+  activityLog     ActivityLog @relation(fields: [activityLogId], references: [id], onDelete: Cascade)
+  activityLogId String
+  
+  uploadedBy    User   @relation("LogAttachmentUploader", fields: [uploadedById], references: [id])
+  uploadedById  String
+  
+  @@index([activityLogId])
+}
+
+// ----------------------------------------
+// 5. SERVICE APPLICATION MODELS (User Applications)
+// ----------------------------------------
+
+model ServiceApplication {
+  id                String                    @id @default(cuid())
+  
+  // User and Service
+  user              User                      @relation("UserApplications", fields: [userId], references: [id])
+  userId            String
+  service           PublicService             @relation(fields: [serviceId], references: [id])
+  serviceId         String
+  
+  // Application Data (stored as JSON)
+  formData          Json                      // The filled application form data
+  
+  // Status tracking
+  status            ServiceApplicationStatus  @default(DRAFT)
+  submittedAt       DateTime?
+  reviewedAt        DateTime?
+  completedAt       DateTime?
+  rejectedAt        DateTime?
+  rejectionReason   String?
+  
+  // Payment information
+  paymentStatus     PaymentStatus             @default(PENDING)
+  paymentId         String?                   // External payment gateway ID
+  paymentAmount     Float?
+  paidAt            DateTime?
+  
+  // Metadata
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+  
+  // Relations
+  documents         ApplicationDocument[]
+  documentRequests  DocumentRequest[]
+  supportTickets    SupportTicket[]
+
+  @@index([userId])
+  @@index([serviceId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model ApplicationDocument {
+  id                  String             @id @default(cuid())
+  
+  // Relations
+  application         ServiceApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  applicationId       String
+  uploadedBy          User               @relation("ApplicationDocUploader", fields: [uploadedById], references: [id])
+  uploadedById        String
+  
+  // Document category - WHO provides this document
+  category            DocumentCategory   @default(USER_UPLOADED)
+  
+  // Document details
+  documentType        String             // e.g., "directorPan_0", "officeAddressProof", "gst_certificate", "incorporation_certificate"
+  documentLabel       String             // e.g., "PAN Card for John Doe (Director 1)", "GST Registration Certificate"
+  description         String?            // Additional description for admin-delivered documents
+  fileName            String
+  fileUrl             String
+  fileSize            Int?               // in bytes
+  mimeType            String?
+  
+  // Verification (for user-uploaded docs)
+  isVerified          Boolean            @default(false)
+  verifiedAt          DateTime?
+  verificationNotes   String?
+  
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([applicationId])
+  @@index([uploadedById])
+  @@index([documentType])
+  @@index([category])
+}
+
+// Admin Document Request (when admin needs additional documents)
+model DocumentRequest {
+  id                  String             @id @default(cuid())
+  
+  // Relations
+  application         ServiceApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  applicationId       String
+  requestedBy         User               @relation("AdminDocumentRequests", fields: [requestedById], references: [id])
+  requestedById       String
+  
+  // Request details
+  documentType        String             // e.g., "additionalProof_1", "gstCertificate"
+  documentLabel       String             // e.g., "GST Certificate Required"
+  description         String?            // Why this document is needed
+  isMandatory         Boolean            @default(true)
+  
+  // Status
+  isFulfilled         Boolean            @default(false)
+  fulfilledAt         DateTime?
+  fulfilledDocumentId String?            // Reference to uploaded ApplicationDocument
+  
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([applicationId])
+  @@index([requestedById])
+  @@index([isFulfilled])
+}
+
+model SupportTicket {
+  id            String          @id @default(cuid())
+  
+  // User relation
+  user          User            @relation("UserTickets", fields: [userId], references: [id])
+  userId        String
+  assignedTo    User?           @relation("AssignedTickets", fields: [assignedToId], references: [id])
+  assignedToId  String?
+  
+  // Ticket details
+  subject       String
+  description   String          @db.Text
+  category      TicketCategory  @default(GENERAL_INQUIRY)
+  priority      TicketPriority  @default(MEDIUM)
+  status        TicketStatus    @default(OPEN)
+  
+  // Optional application reference
+  application         ServiceApplication? @relation(fields: [applicationId], references: [id])
+  applicationId       String?
+  
+  // Metadata
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  resolvedAt    DateTime?
+  closedAt      DateTime?
+  
+  // Relations
+  messages      TicketMessage[]
+
+  @@index([userId])
+  @@index([assignedToId])
+  @@index([applicationId])
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+}
+
+model TicketMessage {
+  id              String         @id @default(cuid())
+  
+  // Relations
+  ticket          SupportTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId        String
+  sender          User           @relation("TicketMessageSender", fields: [senderId], references: [id])
+  senderId        String
+  
+  // Message content
+  message         String         @db.Text
+  isInternal      Boolean        @default(false) // Only visible to staff
+  attachments     Json?          // Array of {fileName, fileUrl}
+  
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([ticketId])
+  @@index([senderId])
+  @@index([createdAt])
+}

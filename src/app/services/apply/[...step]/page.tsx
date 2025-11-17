@@ -22,24 +22,8 @@ async function getService(slug: string) {
       notFound();
     }
     
-    // Parse JSON fields from API response
-    const service = response.data;
-    return {
-      ...service,
-      features: typeof service.features === 'string' ? JSON.parse(service.features) : service.features,
-      documentsRequired: typeof service.documentsRequired === 'string' ? JSON.parse(service.documentsRequired) : service.documentsRequired,
-      processSteps: typeof service.processSteps === 'string' ? JSON.parse(service.processSteps) : service.processSteps,
-      applicationForm: typeof service.applicationForm === 'string' ? JSON.parse(service.applicationForm) : service.applicationForm,
-      requiredDocuments: typeof service.requiredDocuments === 'string' ? JSON.parse(service.requiredDocuments) : service.requiredDocuments,
-      faqs: service.faqs ? (typeof service.faqs === 'string' ? JSON.parse(service.faqs) : service.faqs) : [],
-      whatsIncluded: service.whatsIncluded ? (typeof service.whatsIncluded === 'string' ? JSON.parse(service.whatsIncluded) : service.whatsIncluded) : [],
-      process: typeof service.processSteps === 'string' ? JSON.parse(service.processSteps) : service.processSteps,
-      price: {
-        govtFee: service.govtFee || 0,
-        serviceFee: service.serviceFee,
-        total: service.totalPrice
-      }
-    };
+    // Data is already transformed by the API helper
+    return response.data;
   } catch (error) {
     console.error('Error fetching service:', error);
     notFound();

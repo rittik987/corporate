@@ -23,20 +23,8 @@ async function getService(slug: string) {
       notFound();
     }
     
-    // Parse JSON fields from API response
-    const service = response.data;
-    return {
-      ...service,
-      features: typeof service.features === 'string' ? JSON.parse(service.features) : service.features,
-      documentsRequired: typeof service.documentsRequired === 'string' ? JSON.parse(service.documentsRequired) : service.documentsRequired,
-      processSteps: typeof service.processSteps === 'string' ? JSON.parse(service.processSteps) : service.processSteps,
-      applicationForm: typeof service.applicationForm === 'string' ? JSON.parse(service.applicationForm) : service.applicationForm,
-      requiredDocuments: typeof service.requiredDocuments === 'string' ? JSON.parse(service.requiredDocuments) : service.requiredDocuments,
-      faqs: service.faqs ? (typeof service.faqs === 'string' ? JSON.parse(service.faqs) : service.faqs) : [],
-      whatsIncluded: service.whatsIncluded ? (typeof service.whatsIncluded === 'string' ? JSON.parse(service.whatsIncluded) : service.whatsIncluded) : [],
-      // Map processSteps to process for backward compatibility
-      process: typeof service.processSteps === 'string' ? JSON.parse(service.processSteps) : service.processSteps,
-    };
+    // Data is already transformed by the API helper
+    return response.data;
   } catch (error) {
     console.error('Error fetching service:', error);
     notFound();
@@ -49,13 +37,6 @@ export const dynamic = 'force-dynamic';
 export default async function ServiceDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const service = await getService(slug);
-
-  // Transform API data to match component expectations
-  const price = {
-    govtFee: service.govtFee || 0,
-    serviceFee: service.serviceFee,
-    total: service.totalPrice
-  };
 
   return (
     <>
@@ -72,7 +53,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             {/* Price & Note for Mobile */}
             <div className="mb-6 rounded-lg bg-background-light p-4 lg:hidden">
               <p className="text-3xl font-bold text-dark-charcoal">
-                ₹{service.totalPrice.toLocaleString('en-IN')}
+                ₹{service.price.total.toLocaleString('en-IN')}
               </p>
               <p className="mt-1 text-sm text-dark-charcoal/70">
                 All inclusive, plus government fees
@@ -91,13 +72,13 @@ export default async function ServiceDetailPage({ params }: PageProps) {
 
           {/* Right Column: Sticky Buy Box (Desktop) */}
           <div className="hidden lg:block lg:col-span-4">
-            <BuyBox price={price} whatsIncluded={service.whatsIncluded} />
+            <BuyBox price={service.price} whatsIncluded={service.whatsIncluded} />
           </div>
         </div>
       </main>
 
       {/* Sticky Bottom Bar for Mobile */}
-      <MobileBuyBar price={price} />
+      <MobileBuyBar price={service.price} />
     </>
   );
 }
