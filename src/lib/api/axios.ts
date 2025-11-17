@@ -3,9 +3,21 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import API_ROUTES from '../config/apiRoutes';
 
+// Determine the base URL based on environment
+const getBaseURL = () => {
+  // Server-side: use absolute URL
+  if (typeof window === 'undefined') {
+    return process.env.NEXT_PUBLIC_API_URL?.startsWith('http') 
+      ? process.env.NEXT_PUBLIC_API_URL 
+      : `http://localhost:${process.env.PORT || 3000}`;
+  }
+  // Client-side: can use relative URLs
+  return '';
+};
+
 // Create axios instance
 export const api = axios.create({
-  baseURL: API_ROUTES.BASE,
+  baseURL: getBaseURL(),
   headers: {
     'Content-Type': 'application/json',
   },
@@ -18,8 +30,14 @@ api.interceptors.request.use(
     // Get token from localStorage
     const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
     
+    console.log('Axios Interceptor - Token:', token ? `${token.substring(0, 20)}...` : 'NO TOKEN');
+    console.log('Axios Interceptor - URL:', config.url);
+    
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
+      console.log('Axios Interceptor - Authorization header set');
+    } else {
+      console.log('Axios Interceptor - No token found, skipping auth header');
     }
     
     return config;

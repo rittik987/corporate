@@ -2,8 +2,9 @@
 
 "use client";
 
-import { useState } from "react";
-import { services, categories } from "@/data/servicedata";
+import { useState, useEffect } from "react";
+import { getServices, getCategories } from "@/lib/api/services";
+import type { Service, CategoryInfo } from "@/lib/api/services";
 import { SearchBar } from "./SearchBar";
 import { SidebarFilter } from "./SidebarFilter";
 import { ServiceGrid } from "./ServiceGrid";
@@ -11,6 +12,40 @@ import type { ServiceCategory } from "@/types/services";
 
 export const ServiceSection = () => {
   const [activeCategory, setActiveCategory] = useState<ServiceCategory | 'all'>('all');
+  const [services, setServices] = useState<Service[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setIsLoading(true);
+        const [servicesData, categoriesData] = await Promise.all([
+          getServices(),
+          getCategories()
+        ]);
+        
+        if (servicesData.success) {
+          setServices(servicesData.data.services);
+        }
+        
+        if (categoriesData.success) {
+          // Add default color if missing
+          const categoriesWithColor = categoriesData.data.map((cat: any) => ({
+            ...cat,
+            color: cat.color || '#004D40',
+          }));
+          setCategories(categoriesWithColor);
+        }
+      } catch (error) {
+        console.error('Error fetching services:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
 
   const filteredServices =
     activeCategory === "all"
@@ -21,6 +56,17 @@ export const ServiceSection = () => {
     activeCategory === 'all' 
       ? "All Services"
       : categories.find((c) => c.id === activeCategory)?.name || "Services";
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto flex min-h-[400px] items-center justify-center px-4 py-8">
+        <div className="text-center">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
+          <p className="mt-4 text-dark-charcoal">Loading services...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

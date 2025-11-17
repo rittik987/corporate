@@ -16,11 +16,43 @@ const Footer: React.FC = () => {
           {/* Brand Section */}
           <div className="space-y-6">
             <div className="mb-4">
-              <img 
-                src="/icons/logo.png" 
-                alt="Corporatesathi Logo" 
-                className="h-14 w-auto brightness-0 invert"
-              />
+              <Link href="/" className="flex items-center gap-3">
+                <div className="size-12">
+                  <svg
+                    width="48"
+                    height="48"
+                    viewBox="0 0 500 500"
+                    xmlns="http://www.w3.org/2000/svg"
+                    aria-labelledby="logoTitle"
+                    role="img"
+                  >
+                    <title id="logoTitle">CorporateSaathi Logo</title>
+                    <g id="logo-group">
+                      <circle cx="190" cy="140" r="55" fill="#959698" />
+                      <circle cx="310" cy="140" r="55" fill="#1B2A41" />
+                      <path
+                        d="M 165 210 C 140 230, 170 350, 250 400 C 280 360, 320 300, 320 250 C 300 270, 250 330, 220 330 C 190 330, 200 270, 230 240 L 165 210 Z"
+                        fill="#959698"
+                      />
+                      <path
+                        d="M 145 210 C 110 260, 110 380, 185 450 C 165 400, 155 320, 175 260 L 145 210 Z"
+                        fill="#1B2A41"
+                      />
+                      <path
+                        d="M 355 210 C 390 260, 390 380, 315 450 C 335 400, 345 320, 325 260 L 355 210 Z"
+                        fill="#444244"
+                      />
+                      <path
+                        d="M 335 210 C 300 170, 210 210, 180 300 C 200 330, 230 380, 250 400 C 220 350, 250 280, 300 260 C 320 250, 330 230, 335 210 Z"
+                        fill="#1B2A41"
+                      />
+                    </g>
+                  </svg>
+                </div>
+                <span className="text-white text-xl font-semibold" style={{ fontFamily: 'Poppins, sans-serif' }}>
+                  CorporateSaathi.com
+                </span>
+              </Link>
             </div>
             <p className="text-white/80 text-sm leading-relaxed">
               Your trusted partner for seamless business registrations, tax filings, and legal

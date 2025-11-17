@@ -162,29 +162,49 @@ export const Step3_Review = () => {
             .filter(field => field.type === 'dynamic-group')
             .map((field) => {
               const groupData = formData[field.id] || [];
-              if (groupData.length === 0) return null;
+              
+              console.log(`Rendering dynamic group: ${field.id}`, {
+                fieldLabel: field.label,
+                groupData,
+                groupDataLength: groupData.length,
+                fields: field.fields
+              });
+              
+              if (!Array.isArray(groupData) || groupData.length === 0) {
+                console.log(`Skipping ${field.id} - no data or not an array`);
+                return null;
+              }
               
               return (
                 <div key={field.id}>
                   <h3 className="text-xl font-bold text-dark-charcoal mt-8 mb-4">{field.label}</h3>
                   <div className="space-y-4">
-                    {groupData.map((item: any, index: number) => (
-                      <div key={index} className="rounded-lg border border-gray-200 p-4">
-                        <p className="font-semibold text-dark-charcoal mb-2">
-                          {field.label.replace(/s$/, '')} {index + 1}
-                        </p>
-                        {field.fields?.map((subField) => {
-                          const subValue = item[subField.id];
-                          if (!subValue || (typeof subValue === 'string' && subValue.trim() === '')) return null;
-                          
-                          return (
-                            <p key={subField.id} className="text-sm">
-                              <span className="text-dark-charcoal/70">{subField.label}:</span> {subValue}
-                            </p>
-                          );
-                        })}
-                      </div>
-                    ))}
+                    {groupData.map((item: any, index: number) => {
+                      console.log(`Rendering item ${index + 1} of ${field.label}:`, item);
+                      
+                      return (
+                        <div key={index} className="rounded-lg border border-gray-200 p-4">
+                          <p className="font-semibold text-dark-charcoal mb-3">
+                            {field.groupLabel || field.label.replace(/s$/, '')} {index + 1}
+                          </p>
+                          <div className="space-y-2">
+                            {field.fields?.map((subField) => {
+                              const subValue = item[subField.id];
+                              console.log(`  - ${subField.label}: ${subValue}`);
+                              
+                              if (!subValue || (typeof subValue === 'string' && subValue.trim() === '')) return null;
+                              
+                              return (
+                                <div key={subField.id} className="flex gap-2">
+                                  <span className="text-sm font-medium text-dark-charcoal/70 min-w-[120px]">{subField.label}:</span>
+                                  <span className="text-sm text-dark-charcoal">{subValue}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -261,17 +281,17 @@ export const Step3_Review = () => {
             </div>
             <div className="flex justify-between items-center gap-x-6">
               <p className="text-sm font-medium text-dark-charcoal/70">Service Fee</p>
-              <p className="text-sm font-semibold text-dark-charcoal text-right">₹{service.price.serviceFee.toLocaleString('en-IN')}</p>
+              <p className="text-sm font-semibold text-dark-charcoal text-right">₹{(service.price?.serviceFee || 0).toLocaleString('en-IN')}</p>
             </div>
             <div className="flex justify-between items-center gap-x-6">
               <p className="text-sm font-medium text-dark-charcoal/70">Govt. Fees</p>
-              <p className="text-sm font-semibold text-dark-charcoal text-right">₹{service.price.govtFee?.toLocaleString('en-IN') || '0'}</p>
+              <p className="text-sm font-semibold text-dark-charcoal text-right">₹{(service.price?.govtFee || 0).toLocaleString('en-IN')}</p>
             </div>
           </div>
           <div className="border-t border-primary/30 my-4" />
           <div className="flex justify-between items-baseline gap-x-6">
             <p className="text-base font-bold text-dark-charcoal">Total Payable</p>
-            <p className="text-2xl font-bold text-dark-charcoal text-right">₹{service.price.total.toLocaleString('en-IN')}</p>
+            <p className="text-2xl font-bold text-dark-charcoal text-right">₹{(service.price?.total || 0).toLocaleString('en-IN')}</p>
           </div>
         </div>
         

@@ -15,8 +15,8 @@ const Header: React.FC = () => {
   const navLinks = [
     { href: '/', label: 'Home' },
     { href: '/services', label: 'Services' },
-    { href: '/about', label: 'About Us' },
-    { href: '/blog', label: 'Blog' },
+    // { href: '/about', label: 'About Us' },
+    // { href: '/blog', label: 'Blog' },
     { href: '/contact', label: 'Contact' },
   ];
 
@@ -30,12 +30,42 @@ const Header: React.FC = () => {
       <nav className="container mx-auto px-4 lg:px-8 py-3 flex items-center justify-between">
 
         {/* Logo */}
-        <Link href="/" className="flex items-center shrink-0">
-          <img 
-            src="/icons/logo.png" 
-            alt="Corporatesathi Logo" 
-            className="h-12 w-auto"
-          />
+        <Link href="/" className="flex items-center gap-3 shrink-0">
+          <div className="size-12">
+            <svg
+              width="48"
+              height="48"
+              viewBox="0 0 500 500"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-labelledby="logoTitle"
+              role="img"
+            >
+              <title id="logoTitle">CorporateSaathi Logo</title>
+              <g id="logo-group">
+                <circle cx="190" cy="140" r="55" fill="#959698" />
+                <circle cx="310" cy="140" r="55" fill="#1B2A41" />
+                <path
+                  d="M 165 210 C 140 230, 170 350, 250 400 C 280 360, 320 300, 320 250 C 300 270, 250 330, 220 330 C 190 330, 200 270, 230 240 L 165 210 Z"
+                  fill="#959698"
+                />
+                <path
+                  d="M 145 210 C 110 260, 110 380, 185 450 C 165 400, 155 320, 175 260 L 145 210 Z"
+                  fill="#1B2A41"
+                />
+                <path
+                  d="M 355 210 C 390 260, 390 380, 315 450 C 335 400, 345 320, 325 260 L 355 210 Z"
+                  fill="#444244"
+                />
+                <path
+                  d="M 335 210 C 300 170, 210 210, 180 300 C 200 330, 230 380, 250 400 C 220 350, 250 280, 300 260 C 320 250, 330 230, 335 210 Z"
+                  fill="#1B2A41"
+                />
+              </g>
+            </svg>
+          </div>
+          <span className="text-dark-charcoal text-xl font-semibold" style={{ fontFamily: 'Poppins, sans-serif' }}>
+            CorporateSaathi.com
+          </span>
         </Link>
 
         {/* Desktop Navigation */}
@@ -69,7 +99,7 @@ const Header: React.FC = () => {
             <Button 
               variant="outline" 
               size="md" 
-              onClick={() => router.push('/dashboard/login')}
+              onClick={() => window.open('/dashboard/login', '_blank')}
             >
               Login
             </Button>
@@ -129,7 +159,7 @@ const Header: React.FC = () => {
                   size="md" 
                   fullWidth 
                   onClick={() => {
-                    router.push('/dashboard/login');
+                    window.open('/dashboard/login', '_blank');
                     setIsMobileMenuOpen(false);
                   }}
                 >

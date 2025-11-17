@@ -1,10 +1,13 @@
 // app/login/page.tsx
+import { Suspense } from 'react';
 import { Login } from "@/components/auth/Login";
 
 export default function DashboardLoginPage() {
   return (
     <main>
-      <Login />
+      <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Loading...</div>}>
+        <Login />
+      </Suspense>
     </main>
   );
 }
